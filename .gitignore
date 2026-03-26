@@ -1,4 +1,6 @@
+# --------------------------------------
 # Miscellaneous
+# --------------------------------------
 *.class
 *.log
 *.pyc
@@ -6,20 +8,26 @@
 .DS_Store
 .atom/
 .buildlog/
-.history
+.history/
 .svn/
 migrate_working_dir/
 
-# IntelliJ related
+# --------------------------------------
+# IntelliJ/Android Studio related
+# --------------------------------------
 *.iml
 *.ipr
 *.iws
 .idea/
 
+# --------------------------------------
 # VS Code settings (optional to include)
-/.vscode/
+# --------------------------------------
+.vscode/
 
+# --------------------------------------
 # Flutter/Dart/Pub related
+# --------------------------------------
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
@@ -29,21 +37,24 @@ migrate_working_dir/
 .pub/
 /build/
 
-# Android Studio will place build artifacts here
+# Android Studio build artifacts
 /android/app/debug
 /android/app/profile
 /android/app/release
 
-# Symbolication related
+# --------------------------------------
+# Symbolication and obfuscation
+# --------------------------------------
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Secrets (ignore your config file)
+# --------------------------------------
+# Secrets
+# --------------------------------------
+# Your config file containing API keys, OAuth tokens, etc.
 lib/config.dart
 
-# Firebase and other keys
+# Firebase and other key files
 *.keystore
 *.jks
 *.p12

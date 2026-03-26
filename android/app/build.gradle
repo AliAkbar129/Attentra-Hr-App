@@ -1,0 +1,62 @@
+plugins {
+    id "com.android.application"
+    // START: FlutterFire Configuration
+    id 'com.google.gms.google-services'
+    // END: FlutterFire Configuration
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    namespace = "com.example.flutter_application_1"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = "25.1.8937393"
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+
+    kotlinOptions {
+        jvmTarget = 17
+    }
+
+    defaultConfig {
+        applicationId = "com.example.flutter_application_1"
+        // ✅ Cleaned this up to strictly use API 23
+        minSdkVersion 23
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+}
+
+// Force the resolution of conflicting dependencies like work-runtime
+configurations.all {
+    resolutionStrategy {
+        force 'androidx.work:work-runtime:2.8.1'  // Ensure consistent version
+        force 'androidx.work:work-runtime-ktx:2.8.1'  // Same version for KTX
+    }
+    // ✅ THIS IS THE FIX: It forces Gradle to block the duplicate library causing your error
+    exclude group: 'com.google.firebase', module: 'firebase-iid'
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+    implementation platform('com.google.firebase:firebase-bom:33.10.0')
+}
+
+// ✅ Fixed the broken bracket syntax down here
+flutter {
+    source = "../.."
+}
