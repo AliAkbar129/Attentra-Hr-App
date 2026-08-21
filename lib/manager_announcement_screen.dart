@@ -18,7 +18,8 @@ class ManagerAnnouncementScreen extends StatefulWidget {
       _ManagerAnnouncementScreenState();
 }
 
-class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen> {
+class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _messageController = TextEditingController();
 
@@ -26,10 +27,49 @@ class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen> {
   String? _fileType;
   bool _isUploading = false;
 
-  // Premium Colors matching your Login Screen
-  final Color primaryBlue = const Color(0xFF0D47A1);
-  final Color bgGray = const Color(0xFFF8FAFC);
-  final Color textDark = const Color(0xFF1E293B);
+  // 💎 Ultra-Premium Brand Palette
+  final Color primaryDark = const Color(0xFF0A2540); // Deep Navy
+  final Color primaryBlue = const Color(0xFF0F62FE); // Vibrant Blue
+  final Color bgLight = const Color(0xFFF8FAFC); // Cool Off-White
+  final Color textMain = const Color(0xFF0F172A); // Slate 900
+  final Color textMuted = const Color(0xFF64748B); // Slate 500
+  final Color successColor = const Color(0xFF10B981); // Emerald
+
+  // 🎬 Animations
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    // Setup Entrance Animation
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+    );
+
+    _slideAnimation =
+        Tween<Offset>(begin: const Offset(0, 0.1), end: Offset.zero).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
+    );
+
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    _titleController.dispose();
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  // ================= API & LOGIC (Untouched) =================
 
   Future<void> _pickFile(String type) async {
     try {
@@ -97,7 +137,7 @@ class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen> {
         "fileType": _fileType ?? "",
         "timestamp": DateTime.now().millisecondsSinceEpoch,
         "managerId": widget.managerId,
-        "managerName": widget.managerName, // Saving name for the feed UI
+        "managerName": widget.managerName,
       });
 
       // Send notifications
@@ -108,7 +148,6 @@ class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen> {
         final Map<dynamic, dynamic> users =
             snapshot.value as Map<dynamic, dynamic>;
 
-        // ✅ Replaced the dangerous .forEach with a proper async for-loop
         for (var entry in users.entries) {
           final String receiverId = entry.key.toString();
 
@@ -117,7 +156,7 @@ class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen> {
                 entry.value as Map<dynamic, dynamic>;
             final String? fcmToken = userData['fcmToken']?.toString();
             final String receiverName =
-                userData['username']?.toString() ?? 'Employee'; // Null safety
+                userData['username']?.toString() ?? 'Employee';
 
             if (fcmToken != null &&
                 fcmToken.isNotEmpty &&
@@ -137,13 +176,18 @@ class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen> {
       }
 
       if (mounted) {
-        _showSnackBar("Announcement broadcasted globally 🚀");
+        _showSnackBar("Announcement broadcasted globally 🚀", isError: false);
         setState(() {
           _titleController.clear();
           _messageController.clear();
           _selectedFile = null;
           _fileType = null;
           _isUploading = false;
+        });
+
+        // Return to dashboard after brief delay
+        Future.delayed(const Duration(seconds: 1), () {
+          if (mounted) Navigator.pop(context);
         });
       }
     } catch (e) {
@@ -158,225 +202,369 @@ class _ManagerAnnouncementScreenState extends State<ManagerAnnouncementScreen> {
   void _showSnackBar(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content:
-            Text(message, style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: isError ? Colors.redAccent : Colors.green.shade600,
+        content: Text(message,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+        backgroundColor: isError ? const Color(0xFFEF4444) : successColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.all(20),
+        elevation: 10,
       ),
     );
   }
 
+  // ================= ULTRA-PREMIUM UI =================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: bgGray,
-      appBar: AppBar(
-        title: const Text("New Announcement",
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: primaryBlue,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Broadcast to Company",
-                style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: textDark,
-                    letterSpacing: -0.5),
+      backgroundColor: bgLight,
+      body: Stack(
+        children: [
+          // 🌌 Deep Navy Hero Header
+          Container(
+            height: 280,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: primaryDark,
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(40),
+                bottomRight: Radius.circular(40),
               ),
-              const SizedBox(height: 8),
-              Text(
-                "This message will instantly ping all employees.",
-                style: TextStyle(fontSize: 14, color: Colors.blueGrey.shade400),
-              ),
-              const SizedBox(height: 30),
+            ),
+          ),
 
-              // Title Input
-              _buildModernTextField(
-                controller: _titleController,
-                label: "Announcement Title",
-                icon: Icons.campaign_rounded,
-                maxLines: 1,
-              ),
-              const SizedBox(height: 20),
-
-              // Message Input
-              _buildModernTextField(
-                controller: _messageController,
-                label: "Detailed Message",
-                icon: Icons.notes_rounded,
-                maxLines: 5,
-              ),
-              const SizedBox(height: 30),
-
-              // Attachments Section
-              Text("Attach Media",
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: textDark)),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _buildAttachmentChip("Image", Icons.image_rounded, "image"),
-                  const SizedBox(width: 12),
-                  _buildAttachmentChip(
-                      "Video", Icons.videocam_rounded, "video"),
-                ],
-              ),
-
-              // File Preview
-              if (_selectedFile != null) ...[
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.green.shade200)),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 🔙 Custom Top Bar
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
                     children: [
-                      Icon(Icons.check_circle_rounded,
-                          color: Colors.green.shade600),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Text(
-                              "Attached: ${_selectedFile!.path.split('/').last}",
-                              style: TextStyle(
-                                  color: Colors.green.shade800,
-                                  fontWeight: FontWeight.w600),
-                              overflow: TextOverflow.ellipsis)),
                       IconButton(
-                          icon: const Icon(Icons.close, color: Colors.red),
-                          onPressed: () =>
-                              setState(() => _selectedFile = null)),
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white, size: 20),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                      const Spacer(),
+                      const Text(
+                        "New Announcement",
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18),
+                      ),
+                      const Spacer(flex: 2),
                     ],
                   ),
-                )
+                ),
+
+                // 📝 Title Area
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "Broadcast to Company",
+                        style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -1.0),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        "This message will instantly ping all employees.",
+                        style: TextStyle(
+                            fontSize: 15,
+                            color: Colors.white.withOpacity(0.7),
+                            fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 30),
+
+                // 📜 The Form Area (Animated Entrance)
+                Expanded(
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: Container(
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(40),
+                            topRight: Radius.circular(40),
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 32, vertical: 40),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Message Details",
+                                style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: textMain,
+                                    letterSpacing: -0.5),
+                              ),
+                              const SizedBox(height: 24),
+
+                              // Title Input
+                              _buildModernTextField(
+                                controller: _titleController,
+                                label: "Announcement Title",
+                                hint: "e.g. Server Maintenance Notice",
+                                icon: Icons.campaign_rounded,
+                                maxLines: 1,
+                              ),
+                              const SizedBox(height: 24),
+
+                              // Message Input
+                              _buildModernTextField(
+                                controller: _messageController,
+                                label: "Detailed Message",
+                                hint: "Explain the details to the team...",
+                                icon: Icons.notes_rounded,
+                                maxLines: 6,
+                              ),
+                              const SizedBox(height: 32),
+
+                              // Attachments Section
+                              Text(
+                                "Attach Media",
+                                style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: textMain,
+                                    letterSpacing: -0.5),
+                              ),
+                              const SizedBox(height: 16),
+                              Row(
+                                children: [
+                                  _buildAttachmentChip(
+                                      "Image", Icons.image_rounded, "image"),
+                                  const SizedBox(width: 16),
+                                  _buildAttachmentChip(
+                                      "Video", Icons.videocam_rounded, "video"),
+                                ],
+                              ),
+
+                              // File Preview
+                              if (_selectedFile != null) ...[
+                                const SizedBox(height: 24),
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                      color: successColor.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                          color:
+                                              successColor.withOpacity(0.3))),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.check_circle_rounded,
+                                          color: successColor, size: 24),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          "Attached: ${_selectedFile!.path.split('/').last}",
+                                          style: TextStyle(
+                                              color: successColor,
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      IconButton(
+                                          icon: const Icon(Icons.close_rounded,
+                                              color: Colors.redAccent),
+                                          onPressed: () => setState(
+                                              () => _selectedFile = null)),
+                                    ],
+                                  ),
+                                )
+                              ],
+
+                              const SizedBox(
+                                  height:
+                                      100), // Bottom padding for floating button
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
+            ),
+          ),
 
-              const SizedBox(height: 40),
-
-              // Send Button
-              SizedBox(
+          // 🔵 Floating Submit Button (Deep Navy)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withOpacity(0.0),
+                    Colors.white,
+                  ],
+                  stops: const [0.0, 0.4],
+                ),
+              ),
+              child: SizedBox(
                 width: double.infinity,
                 height: 60,
                 child: ElevatedButton(
-                  onPressed: _isUploading ? null : _sendAnnouncement,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    elevation: 10,
-                    shadowColor: primaryBlue.withOpacity(0.5),
+                    backgroundColor: primaryDark,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                   ),
+                  onPressed: _isUploading ? null : _sendAnnouncement,
                   child: _isUploading
                       ? const SizedBox(
                           height: 24,
                           width: 24,
                           child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 3))
+                              color: Colors.white, strokeWidth: 2.5),
+                        )
                       : const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.send_rounded, color: Colors.white),
+                            Icon(Icons.send_rounded,
+                                color: Colors.white, size: 20),
                             SizedBox(width: 12),
-                            Text("Broadcast Now",
-                                style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white)),
+                            Text(
+                              "Broadcast Now",
+                              style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.3),
+                            ),
                           ],
                         ),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildModernTextField(
-      {required TextEditingController controller,
-      required String label,
-      required IconData icon,
-      int maxLines = 1}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.blueGrey.withOpacity(0.05),
-              blurRadius: 20,
-              offset: const Offset(0, 10))
-        ],
-      ),
-      child: TextField(
-        controller: controller,
-        maxLines: maxLines,
-        style: TextStyle(
-            color: textDark, fontSize: 16, fontWeight: FontWeight.w500),
-        decoration: InputDecoration(
-          hintText: label,
-          hintStyle: TextStyle(color: Colors.grey.shade400),
-          prefixIcon: Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Icon(icon, color: primaryBlue.withOpacity(0.6))),
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(20),
-              borderSide: BorderSide.none),
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.all(20),
+  // ================= PREMIUM WIDGET BUILDERS =================
+
+  Widget _buildModernTextField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    int maxLines = 1,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+              fontSize: 14, fontWeight: FontWeight.w700, color: textMuted),
         ),
-      ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          style: TextStyle(
+              color: textMain, fontSize: 16, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: bgLight,
+            hintText: hint,
+            hintStyle: TextStyle(
+                color: textMuted.withOpacity(0.6),
+                fontSize: 15,
+                fontWeight: FontWeight.w400),
+            prefixIcon: Padding(
+              padding: EdgeInsets.only(
+                  bottom: maxLines > 1
+                      ? (maxLines * 12.0)
+                      : 0), // Aligns icon to top for multiline
+              child: Icon(icon, color: textMuted, size: 22),
+            ),
+            contentPadding: const EdgeInsets.all(20),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: Colors.grey.shade200, width: 1.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: primaryBlue, width: 2),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildAttachmentChip(String label, IconData icon, String type) {
     bool isSelected = _fileType == type;
     return Expanded(
-      child: InkWell(
+      child: GestureDetector(
         onTap: () => _pickFile(type),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 18),
           decoration: BoxDecoration(
-            color: isSelected ? primaryBlue.withOpacity(0.1) : Colors.white,
+            color: isSelected ? primaryBlue : Colors.white,
             border: Border.all(
-                color: isSelected ? primaryBlue : Colors.grey.shade200,
-                width: 2),
+              color: isSelected ? primaryBlue : Colors.grey.shade200,
+              width: 1.5,
+            ),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: isSelected
-                ? []
-                : [
-                    BoxShadow(
-                        color: Colors.blueGrey.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 5))
-                  ],
+            boxShadow: [
+              BoxShadow(
+                color: isSelected
+                    ? primaryBlue.withOpacity(0.3)
+                    : Colors.blueGrey.withOpacity(0.04),
+                blurRadius: 15,
+                offset: const Offset(0, 8),
+              )
+            ],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: isSelected ? primaryBlue : Colors.blueGrey),
+              Icon(icon,
+                  color: isSelected ? Colors.white : textMuted, size: 20),
               const SizedBox(width: 8),
-              Text(label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? primaryBlue : Colors.blueGrey)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: isSelected ? Colors.white : textMain,
+                ),
+              ),
             ],
           ),
         ),

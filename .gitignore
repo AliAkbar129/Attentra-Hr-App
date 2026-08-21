@@ -49,12 +49,29 @@ app.*.symbols
 app.*.map.json
 
 # --------------------------------------
-# Secrets
+# Secrets & Sensitive Configs
 # --------------------------------------
-# Your config file containing API keys, OAuth tokens, etc.
 lib/config.dart
+lib/firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+*.env
+.env*
+local.properties
 
-# Firebase and other key files
+# Firebase, Signing & Keystore files
 *.keystore
 *.jks
 *.p12
+
+# Python & AI Server Biometric Database caches
+*.pkl
+*.pkl.*
+*.pickle
+__pycache__/
+*.py[cod]
+.venv/
+env/
+venv/
+*.onnx
+models/

@@ -1,10 +1,16 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_application_1/blink_face_verification.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_background_service/flutter_background_service.dart';
+import 'background_tracker.dart'; // ✅ Phase 2 Engine Import
 import 'sync_service.dart';
+import 'config.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -18,6 +24,7 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
+  String _secureGpsTime = ""; // ✅ Holds the un-hackable time
   String _latitude = "Latitude not set";
   String _longitude = "Longitude not set";
   String _imagePath = "";
@@ -29,34 +36,34 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool _isVerifying = false;
   bool _faceFailed = false;
 
-  // ✅ Added Map Controller and Permission State
   GoogleMapController? _mapController;
   bool _hasLocationPermission = false;
 
-  // ✅ Dynamic Markers Set
   Set<Marker> _markers = {
     const Marker(
       markerId: MarkerId("office"),
-      position: LatLng(31.3202, 73.5128),
+      position: LatLng(31.451178, 73.693510),
       infoWindow: InfoWindow(title: "Office Location"),
     ),
   };
 
-  // Brand Colors
-  final Color primaryColor = const Color(0xFF0D47A1);
-  final Color successColor = const Color(0xFF10B981);
-  final Color bgColor = const Color(0xFFF8FAFC);
+  // 💎 Premium Brand Palette
+  final Color primaryDark = const Color(0xFF0A2540); // Deep Navy
+  final Color primaryBlue = const Color(0xFF0F62FE); // Vibrant Blue
+  final Color successColor = const Color(0xFF10B981); // Emerald
+  final Color bgColor = const Color(0xFFF8FAFC); // Cool Off-White
+  final Color textMain = const Color(0xFF0F172A); // Slate 900
+  final Color textMuted = const Color(0xFF64748B); // Slate 500
 
   @override
   void initState() {
     super.initState();
     fetchUsername();
-    _checkExistingPermissions(); // ✅ Check permissions on load
+    _checkExistingPermissions();
   }
 
   // ================= API & LOGIC =================
 
-  // ✅ Safely checks if permission was already granted in a previous session
   Future<void> _checkExistingPermissions() async {
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.always ||
@@ -78,9 +85,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (response.statusCode == 200) {
         final responseData = json.decode(response.body);
         if (responseData['success'] == true) {
-          setState(() {
-            _username = responseData['username'];
-          });
+          setState(() => _username = responseData['username']);
         } else {
           setState(() => _username = "Employee");
         }
@@ -106,23 +111,22 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           permission == LocationPermission.denied) {
         setState(() => _isLoading = false);
         _showSnackBar("Location permission is required for attendance.",
-            isSuccess: false);
+            isError: true);
         return;
       }
     }
 
-    // ✅ Enable the native blue dot now that we have permission
-    setState(() {
-      _hasLocationPermission = true;
-    });
+    setState(() => _hasLocationPermission = true);
 
     final position = await Geolocator.getCurrentPosition(
       desiredAccuracy: LocationAccuracy.high,
     );
+    // ✅ Grab the secure GPS timestamp and format it for your database
+    _secureGpsTime = position.timestamp.toIso8601String();
 
-    double officeLat = 31.36517;
-    double officeLng = 73.64815;
-    double radius = 21000;
+    double officeLat = 31.451178;
+    double officeLng = 73.693510;
+    double radius = 50;
 
     double distance = Geolocator.distanceBetween(
       officeLat,
@@ -131,11 +135,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       position.longitude,
     );
 
-    // ✅ Animate the camera to fly over to the user's actual location!
     _mapController?.animateCamera(
       CameraUpdate.newLatLngZoom(
         LatLng(position.latitude, position.longitude),
-        15.0, // Zoom level
+        17.0,
       ),
     );
 
@@ -144,7 +147,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _longitude = position.longitude.toString();
       _isLoading = false;
 
-      // ✅ Add a blue marker for the employee
       _markers.add(
         Marker(
           markerId: const MarkerId("user"),
@@ -161,42 +163,39 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _locationUploaded = true;
         _currentStep = 1; // Auto-advance
       });
-      _showSnackBar("Location verified. You are within the office perimeter.",
-          isSuccess: true);
+      _showSnackBar("Location verified successfully.", isError: false);
     } else {
       setState(() => _locationUploaded = false);
-      _showSnackBar("Verification Failed: You are outside the allowed area.",
-          isSuccess: false);
+      _showSnackBar("Verification Failed: Outside allowed area.",
+          isError: true);
     }
   }
 
+  // ✅ FIXED: Completely stripped the try/catch. This now correctly throws an error if offline!
   Future<bool> verifyFace(File imageFile) async {
-    try {
-      var request = http.MultipartRequest(
-        "POST",
-        Uri.parse("https://api.softwareengineerz.com/verify_face"),
-      );
+    var request = http.MultipartRequest(
+      "POST",
+      Uri.parse(Config.verifyFaceUrl),
+    );
 
-      request.fields["employee_code"] = widget.employeeCode;
-      request.files
-          .add(await http.MultipartFile.fromPath("image", imageFile.path));
+    request.fields["employee_code"] = widget.employeeCode;
+    request.files
+        .add(await http.MultipartFile.fromPath("image", imageFile.path));
 
-      final response = await request.send().timeout(
-            const Duration(seconds: 120),
-            onTimeout: () => throw Exception("Verification timeout"),
-          );
+    final response = await request.send().timeout(const Duration(seconds: 60));
 
-      final responseData = await response.stream.bytesToString();
-      final data = json.decode(responseData);
-
-      return (data["verified"] == true &&
-          data["employee_id"] == widget.employeeCode);
-    } catch (e) {
-      _showSnackBar("Server timeout. Please try again.", isSuccess: false);
-      return false;
+    if (response.statusCode != 200) {
+      throw Exception("Server Error ${response.statusCode}");
     }
+
+    final responseData = await response.stream.bytesToString();
+    final data = json.decode(responseData);
+
+    return (data["verified"] == true &&
+        data["employee_id"] == widget.employeeCode);
   }
 
+// ✅ UPGRADED: Strict Online Boundaries (No vaulting if Wi-Fi is on)
   Future<void> _captureImage() async {
     Navigator.push(
       context,
@@ -205,57 +204,123 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           onCapture: (File imageFile) async {
             setState(() {
               _isVerifying = true;
-              _faceFailed = false; // reset failure state
+              _faceFailed = false;
             });
 
             final compressedImage =
                 await SyncService().compressImage(imageFile);
-            bool verified = await verifyFace(compressedImage);
 
-            if (!verified) {
+            try {
+              // 📡 1. STRICT INTERNET CHECK (Using standard Connectivity)
+              final connectivityResult =
+                  await Connectivity().checkConnectivity();
+
+              bool isOffline = (connectivityResult is List)
+                  ? connectivityResult.contains(ConnectivityResult.none)
+                  : connectivityResult == ConnectivityResult.none;
+
+              if (isOffline) {
+                // 🔴 OFFLINE: Hardware internet is OFF. Vault it.
+                _showSnackBar(
+                    "Offline Mode: Face vaulted securely for later sync.",
+                    isError: false);
+                _proceedToFinalStep(compressedImage.path);
+                return;
+              }
+
+              // 🟢 ONLINE: Attempt Live Verification
+              bool verified = await verifyFace(compressedImage);
+
+              if (!verified) {
+                // Server responded, and it's a fake/mismatched face
+                setState(() {
+                  _imagePath = compressedImage.path;
+                  _faceVerified = false;
+                  _isVerifying = false;
+                  _faceFailed = true;
+                });
+                _showSnackBar("Face does not match registered employee.",
+                    isError: true);
+                return;
+              }
+
+              // Server responded, and it's a match!
+              _showSnackBar("Biometrics verified successfully.",
+                  isError: false);
+              _proceedToFinalStep(compressedImage.path);
+            } catch (e) {
+              // ⚠️ ONLINE BUT SERVER FAILED/TIMEOUT:
+              // ✅ FIXED: Do NOT vault it. Stop them right here and show an error.
+              debugPrint("Face API Error: $e");
               setState(() {
-                _imagePath = compressedImage.path; // keep last attempt
+                _imagePath = compressedImage.path;
                 _faceVerified = false;
                 _isVerifying = false;
-                _faceFailed = true; // mark as failed
+                _faceFailed = true; // Triggers the "Match Failed / Retake" UI
               });
-              _showSnackBar("Face does not match registered employee.",
-                  isSuccess: false);
-              return;
+              _showSnackBar(
+                  "Connection timeout or server error. Please try again.",
+                  isError: true);
             }
-
-            setState(() {
-              _imagePath = compressedImage.path;
-              _faceVerified = true;
-              _isVerifying = false;
-              _faceFailed = false;
-              _currentStep = 2; // Auto-advance
-            });
-            _showSnackBar("Face verified successfully.", isSuccess: true);
           },
         ),
       ),
     );
   }
 
+  // ✅ HELPER: Unlocks the UI and advances to the Submit button
+  void _proceedToFinalStep(String path) {
+    setState(() {
+      _imagePath = path;
+      _faceVerified = true; // THIS unlocks the "Confirm Check-In" button!
+      _isVerifying = false;
+      _faceFailed = false;
+      _currentStep = 2; // Auto-advance to final step
+    });
+  }
+
+  // ✅ UPGRADED: Relies on Smart Router and starts the Background Engine
   Future<void> _submitAttendance() async {
     setState(() => _isLoading = true);
 
-    final connectivityResult = await Connectivity().checkConnectivity();
-    if (connectivityResult != ConnectivityResult.none) {
-      try {
-        final result = await SyncService().submitAttendance(
-          employeeCode: widget.employeeCode,
-          latitude: _latitude,
-          longitude: _longitude,
-          image: File(_imagePath),
-          username: _username,
-          status: 'present',
-        );
+    try {
+      // The SyncService routes to SQLite if offline, or PHP if online
+      final result = await SyncService().handleAttendanceSubmission(
+        employeeCode: widget.employeeCode,
+        latitude: _latitude,
+        longitude: _longitude,
+        image: File(_imagePath),
+        username: _username,
+        status: 'present',
+        gpsTimestamp: _secureGpsTime,
+      );
 
-        _showSnackBar(result["message"], isSuccess: true);
+      _showSnackBar(result["message"], isError: !result["success"]);
 
-        // Reset after success
+      if (result["success"]) {
+        // ===============================================
+        // ✅ PHASE 2 ENGINE: START FOREGROUND TRACKER
+        // ===============================================
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('current_employee_code', widget.employeeCode);
+        await prefs.setString('current_employee_name', _username);
+
+        final service = FlutterBackgroundService();
+        bool isRunning = await service.isRunning();
+
+        // Check the PHP response to see if they checked IN or OUT
+        String type = result['type'] ?? 'checkin';
+
+        if (type == 'checkin' && !isRunning) {
+          // If they are checking IN, start the unkillable engine
+          await BackgroundTracker.initializeService();
+          service.startService();
+        } else if (type == 'checkout' && isRunning) {
+          // If they are checking OUT, kill the engine to save battery
+          service.invoke("stopService");
+        }
+        // ===============================================
+
         setState(() {
           _currentStep = 0;
           _latitude = "Latitude not set";
@@ -265,238 +330,327 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           _faceVerified = false;
           _faceFailed = false;
         });
-      } catch (e) {
-        _showSnackBar('Submission failed: ${e.toString()}', isSuccess: false);
+
+        Future.delayed(const Duration(seconds: 1), () {
+          if (mounted) Navigator.pop(context);
+        });
       }
-    } else {
-      _showSnackBar('No internet connection!', isSuccess: false);
+    } catch (e) {
+      _showSnackBar('Submission failed: ${e.toString()}', isError: true);
     }
 
     setState(() => _isLoading = false);
   }
 
-  void _showSnackBar(String message, {required bool isSuccess}) {
+  void _showSnackBar(String message, {required bool isError}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content:
-            Text(message, style: const TextStyle(fontWeight: FontWeight.w500)),
-        backgroundColor: isSuccess ? successColor : Colors.redAccent,
+            Text(message, style: const TextStyle(fontWeight: FontWeight.w600)),
+        backgroundColor: isError ? const Color(0xFFEF4444) : successColor,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.all(20),
+        elevation: 10,
       ),
     );
   }
 
-  // ================= UI BUILDERS =================
+  // ================= ULTRA-PREMIUM UI BUILDERS =================
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
-              color: Colors.black87, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          "Mark Attendance",
-          style: TextStyle(
-              color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 18),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header section
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: primaryColor.withOpacity(0.1),
-                    child: Icon(Icons.person_outline,
-                        color: primaryColor, size: 28),
-                  ),
-                  const SizedBox(width: 16),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      body: Stack(
+        children: [
+          // 🌌 Deep Navy Header Background
+          Container(
+            height: 220,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: primaryDark,
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(40),
+                bottomRight: Radius.circular(40),
+              ),
+            ),
+          ),
+
+          SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 🔙 Custom Top Bar
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(
                     children: [
-                      Text(
-                        "Good Morning,",
-                        style: TextStyle(
-                            fontSize: 14, color: Colors.grey.shade600),
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white, size: 20),
+                        onPressed: () => Navigator.pop(context),
                       ),
-                      Text(
-                        _username,
-                        style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87),
+                      const Spacer(),
+                      const Text(
+                        "Daily Check-In",
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18),
+                      ),
+                      const Spacer(flex: 2), // Balances the back button
+                    ],
+                  ),
+                ),
+
+                // 👤 User Info Area
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: Colors.white.withOpacity(0.3), width: 2),
+                        ),
+                        child: CircleAvatar(
+                          radius: 28,
+                          backgroundColor: Colors.white.withOpacity(0.1),
+                          child: const Icon(Icons.person_rounded,
+                              color: Colors.white, size: 32),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Ready for work?",
+                            style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.white.withOpacity(0.7),
+                                fontWeight: FontWeight.w500),
+                          ),
+                          Text(
+                            _username,
+                            style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -0.5),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 32),
+                ),
 
-              Text(
-                "Verification Steps",
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey.shade800),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-              // Steps
-              _buildStepCard(
-                stepNumber: 1,
-                title: "Location Check",
-                isActive: _currentStep == 0,
-                isCompleted: _locationUploaded,
-                child: _buildLocationContent(),
-              ),
-              const SizedBox(height: 16),
-
-              _buildStepCard(
-                stepNumber: 2,
-                title: "Face Verification",
-                isActive: _currentStep == 1,
-                isCompleted: _faceVerified,
-                child: _buildFaceContent(),
-              ),
-              const SizedBox(height: 16),
-
-              _buildStepCard(
-                stepNumber: 3,
-                title: "Confirm & Submit",
-                isActive: _currentStep == 2,
-                isCompleted: false,
-                child: _buildSubmitContent(),
-              ),
-              const SizedBox(height: 40),
-            ],
+                // 📜 The Stepper Area
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 10),
+                    child: Column(
+                      children: [
+                        _buildCustomStep(
+                          stepIndex: 0,
+                          title: "Verify Location",
+                          isCompleted: _locationUploaded,
+                          isActive: _currentStep == 0,
+                          child: _buildLocationContent(),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildCustomStep(
+                          stepIndex: 1,
+                          title: "Biometric Scan",
+                          isCompleted: _faceVerified,
+                          isActive: _currentStep == 1,
+                          child: _buildFaceContent(),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildCustomStep(
+                          stepIndex: 2,
+                          title: "Finalize",
+                          isCompleted:
+                              false, // Never visually "completed" until pushed away
+                          isActive: _currentStep == 2,
+                          child: _buildSubmitContent(),
+                        ),
+                        const SizedBox(height: 40),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildStepCard({
-    required int stepNumber,
+  // 🎨 Custom Smooth Stepper Widget
+  Widget _buildCustomStep({
+    required int stepIndex,
     required String title,
     required bool isActive,
     required bool isCompleted,
     required Widget child,
   }) {
+    bool isLocked = !isActive && !isCompleted;
+
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isActive ? primaryColor.withOpacity(0.5) : Colors.transparent,
-          width: 1.5,
+          color: isActive ? primaryBlue.withOpacity(0.3) : Colors.transparent,
+          width: 2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: isActive
+                ? primaryBlue.withOpacity(0.1)
+                : Colors.blueGrey.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           )
         ],
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          initiallyExpanded: isActive || isCompleted,
-          maintainState: true,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          leading: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: isCompleted
-                  ? successColor
-                  : (isActive ? primaryColor : Colors.grey.shade200),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: isCompleted
-                  ? const Icon(Icons.check, color: Colors.white, size: 18)
-                  : Text(
-                      "$stepNumber",
-                      style: TextStyle(
-                        color: isActive ? Colors.white : Colors.grey.shade600,
-                        fontWeight: FontWeight.bold,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Step Header
+            InkWell(
+              onTap: isCompleted || isActive
+                  ? () => setState(() => _currentStep = stepIndex)
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    // Status Icon / Number
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      height: 36,
+                      width: 36,
+                      decoration: BoxDecoration(
+                        color: isCompleted
+                            ? successColor
+                            : (isActive ? primaryBlue : Colors.grey.shade100),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: isCompleted
+                            ? const Icon(Icons.check_rounded,
+                                color: Colors.white, size: 20)
+                            : Text(
+                                "${stepIndex + 1}",
+                                style: TextStyle(
+                                  color: isActive
+                                      ? Colors.white
+                                      : Colors.grey.shade400,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
                       ),
                     ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: isActive || isCompleted
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isLocked ? Colors.grey.shade400 : textMain,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ),
+                    if (isLocked)
+                      Icon(Icons.lock_outline_rounded,
+                          color: Colors.grey.shade300, size: 20),
+                  ],
+                ),
+              ),
             ),
-          ),
-          title: Text(
-            title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-              color: isActive || isCompleted
-                  ? Colors.black87
-                  : Colors.grey.shade400,
+            // Step Content (Smooth Expansion)
+            AnimatedSize(
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: double.infinity,
+                child: isActive
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        child: child,
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ),
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: child,
-            )
           ],
         ),
       ),
     );
   }
 
-  // Step 1: Location
+  // 🗺️ Step 1: Location View
   Widget _buildLocationContent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            // ✅ Increased height so the user has more room to interact with the map
-            height: 250,
+        Container(
+          height: 220,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(15),
             child: GoogleMap(
               onMapCreated: (GoogleMapController controller) {
                 _mapController = controller;
               },
               initialCameraPosition: const CameraPosition(
-                target: LatLng(31.36517, 73.64815), // Starts centered on office
-                zoom: 12.0, // Zoomed out a bit to show a wider area initially
+                target: LatLng(31.451178, 73.693510),
+                zoom: 17.0,
               ),
-              // ✅ Re-enabled all interaction controls
+              gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                Factory<OneSequenceGestureRecognizer>(
+                    () => EagerGestureRecognizer()),
+              },
               zoomControlsEnabled: true,
               zoomGesturesEnabled: true,
               scrollGesturesEnabled: true,
-              // ✅ Enabled native current location features
               myLocationEnabled: _hasLocationPermission,
               myLocationButtonEnabled: _hasLocationPermission,
               mapToolbarEnabled: false,
-              markers: _markers, // ✅ Uses dynamic markers now
+              markers: _markers,
               circles: {
                 Circle(
                   circleId: const CircleId("geofence"),
-                  center: const LatLng(31.36517, 73.64815),
-                  radius: 21000,
-                  fillColor: primaryColor.withOpacity(0.15),
-                  strokeColor: primaryColor,
+                  center: const LatLng(31.451178, 73.693510),
+                  radius: 50,
+                  fillColor: primaryBlue.withOpacity(0.1),
+                  strokeColor: primaryBlue,
                   strokeWidth: 2,
                 ),
               },
@@ -504,69 +658,60 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        if (!_locationUploaded)
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            onPressed: _isLoading && _currentStep == 0
-                ? null
-                : _checkLocationInsideFence,
-            icon: _isLoading && _currentStep == 0
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2))
-                : const Icon(Icons.my_location, size: 20),
-            label: Text(_isLoading && _currentStep == 0
-                ? "Verifying..."
-                : "Verify My Location"),
-          )
-        else
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: successColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: successColor.withOpacity(0.3)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.check_circle, color: successColor, size: 20),
-                const SizedBox(width: 8),
-                Text("Location Verified",
-                    style: TextStyle(
-                        color: successColor, fontWeight: FontWeight.bold)),
-              ],
-            ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor:
+                _locationUploaded ? Colors.grey.shade100 : primaryDark,
+            foregroundColor: _locationUploaded ? textMain : Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            elevation: 0,
           ),
+          onPressed: _isLoading ? null : _checkLocationInsideFence,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2))
+              : Icon(
+                  _locationUploaded
+                      ? Icons.refresh_rounded
+                      : Icons.my_location_rounded,
+                  size: 20),
+          label: Text(
+            _isLoading
+                ? "Scanning GPS..."
+                : (_locationUploaded
+                    ? "Update Location"
+                    : "Verify My Location"),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+        ),
       ],
     );
   }
 
-  // Step 2: Face
+  // 🧑 Step 2: Face View
   Widget _buildFaceContent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_isVerifying)
           Container(
-            height: 120,
-            alignment: Alignment.center,
+            height: 160,
+            decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(16)),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                CircularProgressIndicator(color: primaryColor),
+                CircularProgressIndicator(color: primaryBlue),
                 const SizedBox(height: 16),
                 Text("Analyzing biometrics...",
-                    style: TextStyle(color: Colors.grey.shade600)),
+                    style: TextStyle(
+                        color: textMuted, fontWeight: FontWeight.w500)),
               ],
             ),
           )
@@ -575,71 +720,84 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             children: [
               if (_imagePath.isNotEmpty)
                 Container(
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                        color: _faceVerified ? successColor : Colors.red,
+                        color: _faceVerified ? successColor : Colors.redAccent,
                         width: 3),
                   ),
                   child: ClipOval(
                     child: Image.file(File(_imagePath),
-                        height: 120, width: 120, fit: BoxFit.cover),
+                        height: 130, width: 130, fit: BoxFit.cover),
                   ),
                 )
               else
-                Icon(Icons.face, color: Colors.grey.shade400, size: 60),
-              const SizedBox(height: 12),
+                Icon(Icons.face_retouching_off_rounded,
+                    color: Colors.redAccent.shade200, size: 80),
+              const SizedBox(height: 16),
               Text(
                 _faceVerified
-                    ? "Face Verified"
-                    : "Face not matched. Please try again.",
+                    ? "Biometric Secured"
+                    : "Match Failed. Try Again.",
                 style: TextStyle(
-                  color: _faceVerified ? successColor : Colors.red,
+                  color: _faceVerified ? successColor : Colors.redAccent,
                   fontWeight: FontWeight.bold,
+                  fontSize: 16,
                 ),
               ),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: textMain,
+                  side: BorderSide(color: Colors.grey.shade300),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
                 onPressed: _captureImage,
-                icon: const Icon(Icons.refresh),
-                label: const Text("Retry Capture"),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text("Retake Photo",
+                    style: TextStyle(fontWeight: FontWeight.w600)),
               )
             ],
           )
         else
           GestureDetector(
-            onTap: _currentStep == 1 ? _captureImage : null,
+            onTap: _captureImage,
             child: Container(
-              height: 120,
+              height: 160,
               decoration: BoxDecoration(
-                color: _currentStep == 1 ? Colors.white : Colors.grey.shade50,
+                color: primaryBlue.withOpacity(0.05),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: _currentStep == 1
-                      ? primaryColor.withOpacity(0.5)
-                      : Colors.grey.shade200,
-                  style: BorderStyle.solid,
-                ),
+                    color: primaryBlue.withOpacity(0.3),
+                    style: BorderStyle.solid,
+                    width: 2),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.face_retouching_natural,
-                    size: 40,
-                    color:
-                        _currentStep == 1 ? primaryColor : Colors.grey.shade400,
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                              color: primaryBlue.withOpacity(0.1),
+                              blurRadius: 10)
+                        ]),
+                    child: Icon(Icons.camera_alt_rounded,
+                        size: 32, color: primaryBlue),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "Tap to capture face",
-                    style: TextStyle(
-                      color: _currentStep == 1
-                          ? primaryColor
-                          : Colors.grey.shade500,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                  const SizedBox(height: 16),
+                  Text("Tap to scan face",
+                      style: TextStyle(
+                          color: primaryBlue,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15)),
                 ],
               ),
             ),
@@ -648,41 +806,54 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  // Step 3: Submit
+  // ✅ Step 3: Submit View
   Widget _buildSubmitContent() {
     bool canSubmit = _locationUploaded && _faceVerified;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          "By submitting, you confirm that your identity and location are accurate for today's attendance log.",
-          style:
-              TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.5),
-          textAlign: TextAlign.center,
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline_rounded, color: textMuted, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  "By submitting, you verify that you are on-site. If offline, data will sync automatically.",
+                  style: TextStyle(fontSize: 13, color: textMuted, height: 1.4),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: primaryColor,
+            backgroundColor: successColor,
+            disabledBackgroundColor: Colors.grey.shade300,
             foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: canSubmit ? 4 : 0,
-            shadowColor: primaryColor.withOpacity(0.4),
+            shadowColor: successColor.withOpacity(0.4),
           ),
           onPressed: canSubmit && !_isLoading ? _submitAttendance : null,
-          child: _isLoading && _currentStep == 2
+          child: _isLoading
               ? const SizedBox(
-                  width: 20,
-                  height: 20,
+                  width: 24,
+                  height: 24,
                   child: CircularProgressIndicator(
-                      color: Colors.white, strokeWidth: 2))
+                      color: Colors.white, strokeWidth: 2.5))
               : const Text(
-                  "Submit Attendance",
+                  "Confirm Check-In",
                   style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 17,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5),
                 ),

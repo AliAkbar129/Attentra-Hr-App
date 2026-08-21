@@ -44,6 +44,7 @@ dependencies:
   flutter_local_notifications: ^19.5.0
   cloud_firestore: ^6.2.0
   firebase_storage: ^13.2.0
+  flutter_background_service: ^5.1.0
 
 dev_dependencies:
   flutter_test:
@@ -56,3 +57,10 @@ flutter:
     - assets/logo.png
     - assets/search.png
     - assets/dots.png
+    - assets/logo2.png
+    - assets/logo3.png
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo5.png"

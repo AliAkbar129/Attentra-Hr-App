@@ -7,6 +7,7 @@ import 'package:camera/camera.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:http/http.dart' as http;
 import 'dart:typed_data';
+import 'config.dart';
 
 class RegisterFaceScreen extends StatefulWidget {
   final String employeeCode;
@@ -228,7 +229,7 @@ class _RegisterFaceScreenState extends State<RegisterFaceScreen>
     try {
       var request = http.MultipartRequest(
         "POST",
-        Uri.parse("https://api.softwareengineerz.com/register_face"),
+        Uri.parse(Config.registerFaceUrl),
       );
 
       request.fields["employee_code"] = widget.employeeCode;

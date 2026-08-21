@@ -5,6 +5,9 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
+// ✅ The specific tasks we want to randomize
+enum LivenessChallenge { blink, lookLeft, lookRight, lookStraight }
+
 class BlinkFaceVerification extends StatefulWidget {
   final Function(File imageFile) onCapture;
 
@@ -20,24 +23,68 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
 
   bool _isDetecting = false;
   bool _isCapturing = false;
+  bool _isTransitioning = false;
 
   List<Face> _faces = [];
+
+  // ✅ Randomized Challenge Engine
+  List<LivenessChallenge> _challengeSequence = [];
+  int _currentChallengeIndex = 0;
 
   // Liveness States
   int _blinkCount = 0;
   bool _eyesClosed = false;
-  bool _leftTurn = false;
-  bool _rightTurn = false;
-  bool _straight = false;
 
+  // Your original UI State variables
   String _statusText = "Align your face inside the camera";
   Color _bracketColor = Colors.white;
-  int _currentStep = 0;
+  int _currentStep = 0; // Maps perfectly to your 5-dot progress bar
 
   @override
   void initState() {
     super.initState();
+    _setupRandomChallenges();
     _initializeCamera();
+  }
+
+  // ✅ THE ANTI-SPOOFING SHUFFLER
+  void _setupRandomChallenges() {
+    List<LivenessChallenge> randomMissions = [
+      LivenessChallenge.blink,
+      LivenessChallenge.lookLeft,
+      LivenessChallenge.lookRight,
+    ];
+
+    // Shuffle the first 3 steps
+    randomMissions.shuffle();
+
+    // Always append 'lookStraight' at the end for the perfect photo
+    _challengeSequence = [...randomMissions, LivenessChallenge.lookStraight];
+
+    _setInitialPrompt();
+  }
+
+  void _setInitialPrompt() {
+    _updatePromptText(_challengeSequence[_currentChallengeIndex]);
+  }
+
+  void _updatePromptText(LivenessChallenge challenge) {
+    switch (challenge) {
+      case LivenessChallenge.blink:
+        _statusText = _blinkCount == 0
+            ? "Slowly blink your eyes twice"
+            : "Good. Blink again. ($_blinkCount/2)";
+        break;
+      case LivenessChallenge.lookLeft:
+        _statusText = "Slowly turn your head LEFT";
+        break;
+      case LivenessChallenge.lookRight:
+        _statusText = "Slowly turn your head RIGHT";
+        break;
+      case LivenessChallenge.lookStraight:
+        _statusText = "Perfect. Look STRAIGHT ahead";
+        break;
+    }
   }
 
   Future<void> _initializeCamera() async {
@@ -46,7 +93,6 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
       (camera) => camera.lensDirection == CameraLensDirection.front,
     );
 
-    // RESTORED: ResolutionPreset.medium is much faster and better in low light
     _cameraController = CameraController(
       frontCamera,
       ResolutionPreset.medium,
@@ -55,7 +101,6 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
 
     await _cameraController!.initialize();
 
-    // RESTORED: Original FaceDetector settings
     _faceDetector = FaceDetector(
       options: FaceDetectorOptions(
         enableContours: true,
@@ -70,8 +115,33 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _advanceToNextChallenge() async {
+    _isTransitioning = true;
+
+    if (mounted) {
+      setState(() {
+        _bracketColor = Colors.greenAccent;
+      });
+    }
+
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    _currentChallengeIndex++;
+
+    if (_currentChallengeIndex < _challengeSequence.length) {
+      if (mounted) {
+        setState(() {
+          _bracketColor = Colors.blueAccent;
+          _updatePromptText(_challengeSequence[_currentChallengeIndex]);
+        });
+      }
+    }
+
+    _isTransitioning = false;
+  }
+
   Future<void> _processCameraImage(CameraImage image) async {
-    if (_isDetecting) return;
+    if (_isDetecting || _isTransitioning || _isCapturing) return;
     _isDetecting = true;
 
     try {
@@ -108,8 +178,12 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
           setState(() {
             _statusText = "Position your face in the frame";
             _bracketColor = Colors.redAccent;
+
+            // Reset everything if they drop out of frame to prevent cheating
             _blinkCount = 0;
             _currentStep = 0;
+            _eyesClosed = false;
+            _currentChallengeIndex = 0;
           });
         }
         _isDetecting = false;
@@ -117,82 +191,73 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
       }
 
       final face = faces.first;
-      _bracketColor = Colors.blueAccent;
 
-      // RESTORED: Original Blink Detection Logic
-      final leftEye = face.leftEyeOpenProbability ?? 1.0;
-      final rightEye = face.rightEyeOpenProbability ?? 1.0;
-
-      bool eyesClosed = leftEye < 0.4 && rightEye < 0.4;
-      bool eyesOpen = leftEye > 0.7 && rightEye > 0.7;
-
-      if (_blinkCount < 2) {
-        if (eyesClosed && !_eyesClosed) {
-          _eyesClosed = true;
-        }
-
-        if (_eyesClosed && eyesOpen) {
-          _blinkCount++;
-          _eyesClosed = false;
-          _currentStep = _blinkCount;
-
-          if (mounted) {
-            setState(() {
-              _statusText = "Good. Blink again. ($_blinkCount/2)";
-              _bracketColor = Colors.greenAccent;
-            });
-          }
-        }
-
-        if (_blinkCount == 0 && mounted) {
-          setState(() => _statusText = "Slowly blink your eyes twice");
+      // When face returns to frame, reshuffle and restart the logic
+      if (_bracketColor == Colors.redAccent) {
+        _setupRandomChallenges();
+        if (mounted) {
+          setState(() {
+            _bracketColor = Colors.blueAccent;
+          });
         }
       }
 
-      // RESTORED: Original Head Movement Logic
-      if (_blinkCount >= 2) {
-        double headY = face.headEulerAngleY ?? 0;
+      LivenessChallenge currentChallenge =
+          _challengeSequence[_currentChallengeIndex];
 
-        if (_cameraController!.description.lensDirection ==
-            CameraLensDirection.front) {
-          headY = -headY;
-        }
+      double headY = face.headEulerAngleY ?? 0;
+      if (_cameraController!.description.lensDirection ==
+          CameraLensDirection.front) {
+        headY = -headY;
+      }
 
-        if (!_leftTurn) {
-          if (mounted)
-            setState(() => _statusText = "Slowly turn your head LEFT");
+      // ✅ Evaluate only the current randomized challenge
+      switch (currentChallenge) {
+        case LivenessChallenge.blink:
+          final leftEye = face.leftEyeOpenProbability ?? 1.0;
+          final rightEye = face.rightEyeOpenProbability ?? 1.0;
 
+          bool eyesClosed = leftEye < 0.4 && rightEye < 0.4;
+          bool eyesOpen = leftEye > 0.7 && rightEye > 0.7;
+
+          if (eyesClosed && !_eyesClosed) {
+            _eyesClosed = true;
+          }
+
+          if (_eyesClosed && eyesOpen) {
+            _blinkCount++;
+            _eyesClosed = false;
+            _currentStep++; // Fill a progress dot
+
+            if (_blinkCount >= 2) {
+              await _advanceToNextChallenge();
+            } else {
+              if (mounted) {
+                setState(() => _updatePromptText(currentChallenge));
+              }
+            }
+          }
+          break;
+
+        case LivenessChallenge.lookLeft:
           if (headY < -15) {
-            _leftTurn = true;
-            _currentStep = 3;
-            if (mounted) {
-              setState(() {
-                _statusText = "Great! Now turn RIGHT";
-                _bracketColor = Colors.greenAccent;
-              });
-            }
+            _currentStep++; // Fill a progress dot
+            if (mounted) setState(() => _statusText = "Great! Now wait...");
+            await _advanceToNextChallenge();
           }
-        } else if (_leftTurn && !_rightTurn) {
-          if (mounted)
-            setState(() => _statusText = "Slowly turn your head RIGHT");
+          break;
 
+        case LivenessChallenge.lookRight:
           if (headY > 15) {
-            _rightTurn = true;
-            _currentStep = 4;
-            if (mounted) {
-              setState(() {
-                _statusText = "Perfect. Look STRAIGHT ahead";
-                _bracketColor = Colors.greenAccent;
-              });
-            }
+            _currentStep++; // Fill a progress dot
+            if (mounted) setState(() => _statusText = "Perfect! Now wait...");
+            await _advanceToNextChallenge();
           }
-        } else if (_leftTurn && _rightTurn && !_straight) {
-          if (mounted) setState(() => _statusText = "Look STRAIGHT ahead");
+          break;
 
+        case LivenessChallenge.lookStraight:
           if (headY > -5 && headY < 5) {
-            _straight = true;
-            _currentStep = 5;
-
+            _currentStep++; // Fill the final progress dot
             if (mounted) {
               setState(() {
                 _statusText = "Verification Complete";
@@ -207,7 +272,7 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
               _captureImage();
             }
           }
-        }
+          break;
       }
     } catch (e) {
       debugPrint(e.toString());
@@ -233,6 +298,7 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
     super.dispose();
   }
 
+  // ================= YOUR EXACT ORIGINAL UI =================
   @override
   Widget build(BuildContext context) {
     if (_cameraController == null || !_cameraController!.value.isInitialized) {
@@ -367,7 +433,7 @@ class _BlinkFaceVerificationState extends State<BlinkFaceVerification> {
   }
 }
 
-// THE PREMIUM SMART BRACKET PAINTER
+// THE PREMIUM SMART BRACKET PAINTER (Untouched)
 class ModernFaceScannerPainter extends CustomPainter {
   final Face face;
   final Size imageSize;
