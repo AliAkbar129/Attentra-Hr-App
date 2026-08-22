@@ -1,119 +1,159 @@
-# Enterprise Biometric Attendance & Field Force Management System (FYP)
+<div align="center">
 
-An advanced, offline-first multi-modal biometric attendance and field force management system built with **Flutter**, **Edge AI (ArcFace + SCRFD)**, and **Google ML Kit**.
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f2027,50:203a43,100:2c5364&height=220&section=header&text=ATTENTRA&fontSize=70&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Enterprise%20Biometric%20Attendance%20%26%20Field%20Force%20Management&descAlignY=58&descSize=18" width="100%"/>
 
----
+<br/>
 
-## 🌟 Key Highlights & Features
+<img src="https://readme-typing-svg.demolab.com/?lines=Offline-First+%E2%80%A2+Edge+AI+%E2%80%A2+512-D+ArcFace+Recognition;SCRFD+Face+Detection+%2B+Active+Liveness+Challenge-Response;Haversine+Geofencing+%2B+Real-Time+Manager+Radar;Built+with+Flutter+%E2%80%A2+Python+%E2%80%A2+PHP+%E2%80%A2+MySQL&font=Fira+Code&center=true&width=800&height=50&color=2c5364&vCenter=true&size=22&pause=1500"/>
 
-- **Multi-Modal Biometric Verification**:
-  - **On-Device Active Liveness Detection**: Real-time Google ML Kit challenge-response anti-spoofing engine (randomized blink, yaw left/right, and pitch head turns).
-  - **Edge AI Face Recognition**: High-precision 512-D ArcFace ResNet-50 recognition with SCRFD face detection.
-  - **Face Quality Assessment (FQA)** & **Adaptive Dynamic Thresholding**: Tightens threshold dynamically in low-light / poor angle environments to minimize False Acceptance Rate (FAR).
-  - **Decision Fusion Engine**: Weighted probabilistic scoring combining facial similarity, quality, and liveness.
+<br/><br/>
 
-- **Offline-First Resilience**:
-  - **Encrypted Local Vault**: SQLite database caches attendance records with tamper-proof timestamps when offline.
-  - **Background Sync Daemon**: Automated synchronization when connectivity returns (`SyncService` + `WorkManager`).
+![Flutter](https://img.shields.io/badge/Flutter-%2302569B.svg?style=for-the-badge&logo=Flutter&logoColor=white)
+![Python](https://img.shields.io/badge/python-3670A0?style=for-the-badge&logo=python&logoColor=ffdd54)
+![PHP](https://img.shields.io/badge/PHP-777BB4?style=for-the-badge&logo=php&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-005C84?style=for-the-badge&logo=mysql&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+![SQLite](https://img.shields.io/badge/SQLite-07405E?style=for-the-badge&logo=sqlite&logoColor=white)
 
-- **Geo-Spatial Compliance**:
-  - **Haversine Geofencing**: Validates physical presence inside designated company/office perimeters.
-  - **Manager Live Map Radar**: Real-time location tracking and status visualization on Google Maps.
+![GitHub last commit](https://img.shields.io/github/last-commit/AliAkbar129/Attentra-Hr-App?style=flat-square&color=2c5364)
+![GitHub repo size](https://img.shields.io/github/repo-size/AliAkbar129/Attentra-Hr-App?style=flat-square&color=203a43)
+![License](https://img.shields.io/badge/license-Academic%20FYP-lightgrey?style=flat-square)
+![Status](https://img.shields.io/badge/status-active-success?style=flat-square)
 
-- **Enterprise Lifecycle Management**:
-  - Role-based dashboard (Admin, Manager, Employee).
-  - Leave requests, approvals, and balance management.
-  - Real-time announcements and Firebase Cloud Messaging (FCM) notifications.
-  - Password reset with email OTP verification.
+</div>
 
----
+<br/>
+
+## 🎬 Overview
+
+**Attentra** is an offline-first, multi-modal biometric attendance and field-force management platform. It fuses **on-device liveness detection**, **edge AI face recognition (ArcFace + SCRFD)**, and **geo-spatial compliance** into a single enterprise-grade mobile experience — one that keeps working even when the network doesn't.
+
+> Built as a Final Year Project, engineered like a product.
+
+<br/>
+
+## ✨ Key Highlights
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🧠 Multi-Modal Biometric Verification
+- **Active Liveness Detection** — Google ML Kit challenge-response engine (randomized blink, yaw, pitch)
+- **Edge AI Face Recognition** — 512-D ArcFace ResNet-50 + SCRFD detection
+- **Face Quality Assessment (FQA)** — adaptive dynamic thresholding in low light / poor angles
+- **Decision Fusion Engine** — weighted probabilistic scoring across similarity, quality & liveness
+
+</td>
+<td width="50%" valign="top">
+
+### 📡 Offline-First Resilience
+- **Encrypted Local Vault** — tamper-proof SQLite cache for offline attendance
+- **Background Sync Daemon** — `SyncService` + `WorkManager` auto-sync on reconnect
+
+### 🗺️ Geo-Spatial Compliance
+- **Haversine Geofencing** — validates presence inside office perimeters
+- **Manager Live Map Radar** — real-time team location on Google Maps
+
+</td>
+</tr>
+</table>
+
+### 🏢 Enterprise Lifecycle Management
+| Module | Capability |
+|---|---|
+| 👥 Role-Based Dashboards | Admin • Manager • Employee views |
+| 🏖️ Leave Management | Requests, approvals, balance tracking |
+| 🔔 Notifications | Real-time announcements via Firebase Cloud Messaging |
+| 🔐 Secure Access | Email OTP password reset |
+
+<br/>
 
 ## 🏛️ System Architecture
 
-```
-[ Flutter Mobile App ] ──(On-Device Liveness: ML Kit)──> [ Camera Stream ]
-         │                                                        │
-         ├──(Offline Queue: SQLite) <── [ Network Monitor ] <─────┘
-         │
-         ├──(HTTP / Multipart)──> [ Edge AI Server (ArcFace + SCRFD) ]
-         │                               │
-         │                               └──> [ FQA + Adaptive Threshold + Fusion Engine ]
-         │
-         └──(PHP Backend / MySQL)──> [ Enterprise Database & Manager Radar ]
+```mermaid
+flowchart TD
+    A[📱 Flutter Mobile App] -->|On-Device Liveness: ML Kit| B[📷 Camera Stream]
+    A -->|Offline Queue: SQLite| C[🌐 Network Monitor]
+    C -->|Reconnect: Background Sync| A
+    A -->|HTTP / Multipart| D[🤖 Edge AI Server<br/>ArcFace + SCRFD]
+    D --> E[⚙️ FQA + Adaptive Threshold<br/>+ Fusion Engine]
+    A -->|REST API| F[🗄️ PHP Backend / MySQL]
+    F --> G[📍 Manager Live Radar]
+
+    style A fill:#2c5364,color:#fff
+    style D fill:#203a43,color:#fff
+    style F fill:#0f2027,color:#fff
 ```
 
----
+<br/>
 
 ## 🚀 Getting Started
 
-### 1. Prerequisites
-- **Flutter SDK**: `>=3.5.3`
-- **Python**: `>=3.9` with `pip`
-- **Android Studio / Xcode** for mobile builds
+### Prerequisites
+| Tool | Version |
+|---|---|
+| Flutter SDK | `>=3.5.3` |
+| Python | `>=3.9` |
+| Android Studio / Xcode | latest |
 
----
+### 1️⃣ Clone the Repository
+```bash
+git clone https://github.com/AliAkbar129/Attentra-Hr-App.git
+cd Attentra-Hr-App
+```
 
-### 2. Mobile App Setup (Flutter)
+### 2️⃣ Configure Environment Secrets
+```bash
+cp lib/config.example.dart lib/config.dart
+```
+```dart
+class Config {
+  static const String clientId = 'YOUR_GOOGLE_CLIENT_ID';
+  static const String clientSecret = 'YOUR_CLIENT_SECRET';
+  static const String refreshToken = 'YOUR_REFRESH_TOKEN';
+  static const String aiServerBaseUrl = 'http://10.0.2.2:5000';
+  ...
+}
+```
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/AliAkbar129/Attentra-Hr-App.git
-   cd Attentra-Hr-App
-   ```
+### 3️⃣ Firebase Setup
+- Place `google-services.json` in `android/app/`
+- Place `GoogleService-Info.plist` in `ios/Runner/`
 
-2. **Configure Environment Secrets**:
-   - Copy `lib/config.example.dart` to `lib/config.dart`:
-     ```bash
-     cp lib/config.example.dart lib/config.dart
-     ```
-   - Open `lib/config.dart` and add your Google OAuth credentials and backend URLs:
-     ```dart
-     class Config {
-       static const String clientId = 'YOUR_GOOGLE_CLIENT_ID';
-       static const String clientSecret = 'YOUR_CLIENT_SECRET';
-       static const String refreshToken = 'YOUR_REFRESH_TOKEN';
-       static const String aiServerBaseUrl = 'http://10.0.2.2:5000';
-       ...
-     }
-     ```
+### 4️⃣ Install & Run
+```bash
+flutter pub get
+flutter run
+```
 
-3. **Firebase Setup**:
-   - Place your `google-services.json` inside `android/app/`.
-   - Place `GoogleService-Info.plist` inside `ios/Runner/`.
+### 5️⃣ Start the Edge AI Server
+```bash
+cd ai_server
+pip install -r requirements.txt
+python sota_edge_server.py
+```
+> Server boots on `http://0.0.0.0:5000` via multithreaded Waitress WSGI.
 
-4. **Install dependencies and run**:
-   ```bash
-   flutter pub get
-   flutter run
-   ```
+<br/>
 
----
+## 🔒 Security & Privacy
+- Biometric embedding caches (`*.pkl`), API keys, keystores & Firebase secrets are **excluded** via `.gitignore`
+- Always generate your own `config.dart` and Firebase configuration before running
 
-### 3. Edge AI Server Setup (Python)
-
-1. Navigate to the AI server directory:
-   ```bash
-   cd ai_server
-   ```
-
-2. Install Python dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Start the SOTA Edge Server:
-   ```bash
-   python sota_edge_server.py
-   ```
-   *The server will start on `http://0.0.0.0:5000` with multithreaded Waitress WSGI.*
-
----
-
-## 🔒 Security & Privacy Notice
-- Real biometric face embedding database caches (`*.pkl`), API keys, keystores, and Firebase secrets are excluded from version control via `.gitignore`.
-- Always generate your own `config.dart` and Firebase configuration prior to running the app.
-
----
+<br/>
 
 ## 📄 License
-This project is developed as an academic Final Year Project (FYP). All rights reserved.
+Developed as an academic **Final Year Project (FYP)**. All rights reserved.
+
+<br/>
+
+<div align="center">
+
+### 💬 Connect
+
+<img src="https://img.shields.io/badge/GitHub-AliAkbar129-181717?style=for-the-badge&logo=github"/>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:2c5364,50:203a43,100:0f2027&height=100&section=footer" width="100%"/>
+
+</div>
