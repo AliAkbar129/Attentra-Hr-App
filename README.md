@@ -18,7 +18,7 @@
 
 </div>
 
----
+<br/>
 
 ## 🌟 Key Features
 
@@ -59,7 +59,52 @@
   </tr>
 </table>
 
----
+<br/>
+
+## 🎬 Overview
+
+**Attentra** is an offline-first, multi-modal biometric attendance and field-force management platform. It fuses **on-device liveness detection**, **edge AI face recognition (ArcFace + SCRFD)**, and **geo-spatial compliance** into a single enterprise-grade mobile experience — one that keeps working even when the network doesn't.
+
+> Built as a Final Year Project, engineered like a product.
+
+<br/>
+
+## ✨ Key Highlights
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🧠 Multi-Modal Biometric Verification
+- **Active Liveness Detection** — Google ML Kit challenge-response engine (randomized blink, yaw, pitch)
+- **Edge AI Face Recognition** — 512-D ArcFace ResNet-50 + SCRFD detection
+- **Face Quality Assessment (FQA)** — adaptive dynamic thresholding in low light / poor angles
+- **Decision Fusion Engine** — weighted probabilistic scoring across similarity, quality & liveness
+
+</td>
+<td width="50%" valign="top">
+
+### 📡 Offline-First Resilience
+- **Encrypted Local Vault** — tamper-proof SQLite cache for offline attendance
+- **Background Sync Daemon** — `SyncService` + `WorkManager` auto-sync on reconnect
+
+### 🗺️ Geo-Spatial Compliance
+- **Haversine Geofencing** — validates presence inside office perimeters
+- **Manager Live Map Radar** — real-time team location on Google Maps
+
+</td>
+</tr>
+</table>
+
+### 🏢 Enterprise Lifecycle Management
+| Module | Capability |
+|---|---|
+| 👥 Role-Based Dashboards | Admin • Manager • Employee views |
+| 🏖️ Leave Management | Requests, approvals, balance tracking |
+| 🔔 Notifications | Real-time announcements via Firebase Cloud Messaging |
+| 🔐 Secure Access | Email OTP password reset |
+
+<br/>
 
 ## 🏛️ System Architecture
 
@@ -107,7 +152,7 @@ graph TD
     FCM -.-> UI
 ```
 
----
+<br/>
 
 ## 🚀 Getting Started
 
@@ -121,11 +166,9 @@ graph TD
 <summary><b>📦 2. Mobile App Setup (Flutter)</b></summary>
 <br>
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/AliAkbar129/Attentra-Hr-App.git
-   cd Attentra-Hr-App
-   ```
+### 3️⃣ Firebase Setup
+- Place `google-services.json` in `android/app/`
+- Place `GoogleService-Info.plist` in `ios/Runner/`
 
 2. **Configure Environment Secrets**:
    Copy the example config and add your API keys.
