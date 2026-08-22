@@ -108,48 +108,19 @@
 
 ## 🏛️ System Architecture
 
-The architecture relies on a highly responsive Flutter frontend communicating securely with a robust Edge AI server and a scalable PHP backend.
-
 ```mermaid
-graph TD
-    %% Styling
-    classDef frontend fill:#02569B,stroke:#fff,stroke-width:2px,color:#fff,rx:5px,ry:5px;
-    classDef edgeAI fill:#3670A0,stroke:#fff,stroke-width:2px,color:#fff,rx:5px,ry:5px;
-    classDef backend fill:#777BB4,stroke:#fff,stroke-width:2px,color:#fff,rx:5px,ry:5px;
-    classDef database fill:#4479A1,stroke:#fff,stroke-width:2px,color:#fff,rx:5px,ry:5px;
-    
-    subgraph Mobile Client [Flutter App]
-        UI[UI / Dashboard]:::frontend
-        ML[Google ML Kit Liveness]:::frontend
-        SQ[(SQLite Offline Queue)]:::database
-        Net[Network Monitor]:::frontend
-    end
-    
-    subgraph Edge AI Server [Python / Flask]
-        SCRFD[SCRFD Face Detection]:::edgeAI
-        ArcFace[ArcFace 512-D Embedding]:::edgeAI
-        FQA[Face Quality Assessment & Fusion]:::edgeAI
-    end
-    
-    subgraph Cloud Infrastructure
-        PHP[PHP Enterprise Backend]:::backend
-        DB[(MySQL Database)]:::database
-        FCM[Firebase Cloud Messaging]:::backend
-    end
+flowchart TD
+    A[📱 Flutter Mobile App] -->|On-Device Liveness: ML Kit| B[📷 Camera Stream]
+    A -->|Offline Queue: SQLite| C[🌐 Network Monitor]
+    C -->|Reconnect: Background Sync| A
+    A -->|HTTP / Multipart| D[🤖 Edge AI Server<br/>ArcFace + SCRFD]
+    D --> E[⚙️ FQA + Adaptive Threshold<br/>+ Fusion Engine]
+    A -->|REST API| F[🗄️ PHP Backend / MySQL]
+    F --> G[📍 Manager Live Radar]
 
-    UI -->|1. Camera Stream| ML
-    ML -->|2. Challenge Passed| Net
-    Net -- Offline --> SQ
-    Net -- Online --> SCRFD
-    SQ -- Sync Worker --> SCRFD
-    
-    SCRFD -->|Cropped Face| ArcFace
-    ArcFace -->|Embedding| FQA
-    FQA -->|Matched & Verified| PHP
-    
-    PHP -->|Data Persistence| DB
-    PHP -. Notifications .-> FCM
-    FCM -.-> UI
+    style A fill:#2c5364,color:#fff
+    style D fill:#203a43,color:#fff
+    style F fill:#0f2027,color:#fff
 ```
 
 <br/>
